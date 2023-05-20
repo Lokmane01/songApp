@@ -1,0 +1,198 @@
+package com.lokmane.tp;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.room.Room;
+
+import android.annotation.SuppressLint;
+import android.app.ActivityManager;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import io.reactivex.android.schedulers.AndroidSchedulers;
+import io.reactivex.functions.Action;
+import io.reactivex.functions.Consumer;
+import io.reactivex.schedulers.Schedulers;
+
+public class MainActivity extends AppCompatActivity {
+    private RecyclerView recyclerView;
+    private CustomAdapter customAdapter;
+    private SongDatabase db;
+    private ArrayList<Song> Songs = new ArrayList<>();
+    private ArrayList<Song> FavoriteSongs;
+
+    @SuppressLint("CheckResult")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+        //_NotificationChannel
+        NotificationChannel channel = new NotificationChannel(
+                "id11",
+                "SongService",
+                NotificationManager.IMPORTANCE_DEFAULT);
+        getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        //_
+
+        recyclerView = findViewById(R.id.recyclerView);
+        customAdapter = new CustomAdapter();
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+        //_Database
+        db = Room.databaseBuilder(getApplicationContext(),
+                SongDatabase.class, "SongDatabase").build();
+
+        db.Interface().getAll().subscribeOn(Schedulers.io())
+            .observeOn(AndroidSchedulers.mainThread())
+            .subscribe(new Consumer<List<Song>>() {
+                @Override
+                public void accept(List<Song> songs) throws Exception {
+                    FavoriteSongs = new ArrayList<>(songs);
+                }
+            });
+        //_
+        CheckPermission();
+    }
+    public void CheckPermission(){
+        int permissionCheck = ContextCompat.checkSelfPermission(this,android.Manifest.permission.READ_EXTERNAL_STORAGE);
+        if(permissionCheck == PackageManager.PERMISSION_GRANTED) {
+            Songs = Song.search(getContentResolver());
+            recyclerView.setAdapter(customAdapter);
+        }else{
+            ActivityCompat.requestPermissions(this,
+                    new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE},
+                    PackageManager.PERMISSION_GRANTED);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        CheckPermission();
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
+    public static boolean isServiceRunningInForeground(Context context) {
+        ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        for (ActivityManager.RunningServiceInfo service : manager.getRunningServices(Integer.MAX_VALUE)) {
+            if (SongService.class.getName().equals(service.service.getClassName())) {
+                if (service.foreground) {
+                    return true;
+                }
+
+            }
+        }
+        return false;
+    }
+    class CustomAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder>{
+        class CViewHolder extends RecyclerView.ViewHolder{
+            private ConstraintLayout Layout;
+            private TextView Title;
+            private TextView Artist;
+            private ImageView Favorite;
+            public CViewHolder(@NonNull View itemView) {
+                super(itemView);
+                Layout = itemView.findViewById(R.id.layout);
+                Title = itemView.findViewById(R.id.title);
+                Artist = itemView.findViewById(R.id.artist);
+                Favorite = itemView.findViewById(R.id.favorite);
+            }
+
+            public ConstraintLayout getLayout() {
+                return Layout;
+            }
+
+            public TextView getTitle() {
+                return Title;
+            }
+
+            public TextView getArtist() {
+                return Artist;
+            }
+
+            public ImageView getFavorite() {
+                return Favorite;
+            }
+        }
+        @NonNull
+        @Override
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            return new CViewHolder(getLayoutInflater().inflate(R.layout.item,parent,false));
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+            CViewHolder cViewHolder = (CViewHolder) holder;
+            cViewHolder.getTitle().setText(Songs.get(position).getName());
+            cViewHolder.getArtist().setText(Songs.get(position).getArtist());
+            cViewHolder.getLayout().setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    if(!isServiceRunningInForeground(MainActivity.this))
+                    startForegroundService(
+                            new Intent(MainActivity.this,
+                                    SongService.class).putExtra("index",holder.getAdapterPosition()));
+                    else {
+                        Intent intent = new Intent("play");
+                        intent.putExtra("index",holder.getAdapterPosition());
+                        sendBroadcast(intent);
+                    }
+                }
+            });
+            if(FavoriteSongs.contains(Songs.get(holder.getAdapterPosition())))
+                cViewHolder.getFavorite().setImageResource(R.drawable.ic_baseline_favorite);
+
+            cViewHolder.getFavorite().setOnClickListener(new View.OnClickListener() {
+                @SuppressLint("CheckResult")
+                @Override
+                public void onClick(View view) {
+                    if(!FavoriteSongs.contains(Songs.get(holder.getAdapterPosition()))) {
+                        db.Interface().insert(Songs.get(holder.getAdapterPosition()))
+                            .subscribeOn(Schedulers.io())
+                            .observeOn(AndroidSchedulers.mainThread())
+                            .subscribe(new Action() {
+                                @Override
+                                public void run() throws Exception {
+                                    FavoriteSongs.add(Songs.get(holder.getAdapterPosition()));
+                                    cViewHolder.getFavorite().setImageResource(R.drawable.ic_baseline_favorite);
+                                }
+                            });
+                    }else{
+                        db.Interface().deleteByPath(Songs.get(holder.getAdapterPosition()).getPath())
+                            .subscribeOn(Schedulers.io())
+                            .observeOn(AndroidSchedulers.mainThread())
+                            .subscribe(new Action() {
+                                @Override
+                                public void run() throws Exception {
+                                    FavoriteSongs.remove(Songs.get(holder.getAdapterPosition()));
+                                    cViewHolder.getFavorite().setImageResource(R.drawable.ic_baseline_favorite_border);
+                                }
+                            });
+                    }
+                }
+            });
+
+        }
+
+        @Override
+        public int getItemCount() {
+            return Songs.size();
+        }
+    }
+}
