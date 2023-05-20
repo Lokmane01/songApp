@@ -1,6 +1,7 @@
 package com.lokmane.tp;
 
 import android.app.Notification;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
 import android.content.BroadcastReceiver;
@@ -22,13 +23,13 @@ public class SongService extends Service {
     private MediaPlayer mediaPlayer;
     public static ArrayList<Song> Songs = new ArrayList<>();
     private int index = 2;
-
+    private Notification.Builder notificationB;
     private PendingIntent pendingIntent;
     private MediaSession mySession;
-    Notification.Action play;
-    Notification.Action pause;
-    Notification.Action next;
-    Notification.Action previous;
+    private Notification.Action play;
+    private Notification.Action pause;
+    private Notification.Action next;
+    private Notification.Action previous;
     public SongService() {
         super();
     }
@@ -65,18 +66,19 @@ public class SongService extends Service {
                 R.drawable.ic_baseline_previous,"previous",
                 PendingIntent.getBroadcast(this, 0, new
                         Intent("previous"), PendingIntent.FLAG_IMMUTABLE));
+
         mySession = new MediaSession(this,"id11");
-        if(intent.getIntExtra("index",-1)>-1){
-            index = intent.getIntExtra("index",0);
+        index = intent.getIntExtra("index",-1);
+        if(index>-1){
             mediaPlayer = MediaPlayer.create(SongService.this,
                     Uri.parse(Songs.get(index).getPath()));
             mediaPlayer.start();
+            createNotification();
         }
-        createNotification();
         return super.onStartCommand(intent, flags, startId);
     }
     public void createNotification(){
-        Notification.Builder notificationB =
+        notificationB =
             new Notification.Builder(this, "id11")
                 .setContentTitle(Songs.get(index).getName())
                 .setContentText(Songs.get(index).getArtist())
@@ -89,13 +91,35 @@ public class SongService extends Service {
                 .setAutoCancel(true);
         if(mediaPlayer.isPlaying())
             notificationB.addAction(pause);
-        else
+        else{
             notificationB.addAction(play);
+        }
         notificationB.addAction(next);
         Notification notification = notificationB.build();
         startForeground(11, notification);
     }
-
+    private void updateNotification() {
+        NotificationManager mNotificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        notificationB =
+                new Notification.Builder(this, "id11")
+                        .setContentTitle(Songs.get(index).getName())
+                        .setContentText(Songs.get(index).getArtist())
+                        .setOnlyAlertOnce(true)
+                        .setSmallIcon(R.drawable.ic_baseline_play)
+                        .setContentIntent(pendingIntent)
+                        .setTicker("ticker")
+                        .setStyle(new Notification.MediaStyle()
+                                .setMediaSession(mySession.getSessionToken()))
+                        .addAction(previous)
+                        .setAutoCancel(true);
+        if(mediaPlayer.isPlaying())
+            notificationB.addAction(pause);
+        else{
+            notificationB.addAction(play);
+        }
+        notificationB.addAction(next);
+        mNotificationManager.notify(11, notificationB.build());
+    }
     @Nullable
     @Override
     public IBinder onBind(Intent intent) {
@@ -117,7 +141,7 @@ public class SongService extends Service {
                     mediaPlayer = MediaPlayer.create(SongService.this,
                             Uri.parse(Songs.get(index).getPath()));
                     mediaPlayer.start();
-                    createNotification();
+                    updateNotification();
                     break;
                 case "play/pause":
                     if(mediaPlayer.isPlaying())
@@ -125,7 +149,7 @@ public class SongService extends Service {
                     else {
                         mediaPlayer.start();
                     }
-                    createNotification();
+                    updateNotification();
                     break;
                 case "next":
                     if(index<Songs.size()-1)
@@ -136,7 +160,7 @@ public class SongService extends Service {
                     mediaPlayer = MediaPlayer.create(SongService.this,
                             Uri.parse(Songs.get(index).getPath()));
                     mediaPlayer.start();
-                    createNotification();
+                    updateNotification();
                     break;
                 case "play":
                     mediaPlayer.stop();
@@ -145,7 +169,7 @@ public class SongService extends Service {
                         mediaPlayer = MediaPlayer.create(SongService.this,
                                 Uri.parse(Songs.get(index).getPath()));
                         mediaPlayer.start();
-                        createNotification();
+                        updateNotification();
                     }
                     break;
             }
