@@ -96,10 +96,10 @@ public class MainActivity extends AppCompatActivity {
                 @Override
                 public void accept(List<Song> songs) throws Exception {
                     FavoriteSongs = new ArrayList<>(songs);
+                    CheckPermission();
                 }
             });
         //_
-        CheckPermission();
     }
     public void CheckPermission(){
         int permissionCheck = ContextCompat.checkSelfPermission(this,android.Manifest.permission.READ_EXTERNAL_STORAGE);
@@ -111,6 +111,18 @@ public class MainActivity extends AppCompatActivity {
                     new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE},
                     PackageManager.PERMISSION_GRANTED);
         }
+    }
+
+    @SuppressLint("CheckResult")
+    @Override
+    protected void onResume() {
+        super.onResume();
+        db.Interface().getAll().subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(songs -> {
+                    FavoriteSongs = new ArrayList<>(songs);
+                    CheckPermission();
+                });
     }
 
     @Override
