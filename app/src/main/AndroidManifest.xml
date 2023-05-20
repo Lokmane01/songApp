@@ -17,7 +17,14 @@
         android:theme="@style/Theme.TP"
         tools:targetApi="31">
         <activity
-            android:name=".favoriteSongsActivity"
+            android:name=".DownloadActivity"
+            android:exported="false">
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="" />
+        </activity>
+        <activity
+            android:name=".FavoriteSongsActivity"
             android:exported="false">
             <meta-data
                 android:name="android.app.lib_name"

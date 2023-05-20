@@ -18,6 +18,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.util.Log;
+import android.view.Menu;
+import android.view.MenuInflater;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
@@ -83,9 +87,44 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        outState.putParcelableArrayList("songs",Songs);
+        outState.putParcelableArrayList("FavoriteSongs",FavoriteSongs);
+        super.onSaveInstanceState(outState);
+    }
+
+    @Override
+    protected void onRestoreInstanceState(@NonNull Bundle savedInstanceState) {
+        Songs = savedInstanceState.getParcelableArrayList("songs");
+        FavoriteSongs = savedInstanceState.getParcelableArrayList("FavoriteSongs");
+        super.onRestoreInstanceState(savedInstanceState);
+    }
+
+    @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         CheckPermission();
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        MenuInflater inflater = getMenuInflater();
+        inflater.inflate(R.menu.menu, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if(item.getItemId() == R.id.favorite){
+            startActivity(new Intent(MainActivity.this
+                    ,FavoriteSongsActivity.class));
+            return true;
+        }else if(item.getItemId() == R.id.download){
+            startActivity(new Intent(MainActivity.this
+                    ,DownloadActivity.class));
+            return true;
+        }else
+            return super.onOptionsItemSelected(item);
+
     }
 
     public static boolean isServiceRunningInForeground(Context context) {
