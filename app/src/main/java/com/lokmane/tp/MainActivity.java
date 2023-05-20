@@ -42,6 +42,10 @@ public class MainActivity extends AppCompatActivity {
     private ArrayList<Song> Songs = new ArrayList<>();
     private ArrayList<Song> FavoriteSongs;
 
+    private ImageView Previous;
+    private TextView PlayPause;
+    private ImageView Next;
+
     @SuppressLint("CheckResult")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -57,8 +61,31 @@ public class MainActivity extends AppCompatActivity {
         //_
 
         recyclerView = findViewById(R.id.recyclerView);
+        Previous = findViewById(R.id.previous);
+        PlayPause = findViewById(R.id.playPause);
+        Next = findViewById(R.id.next);
+
         customAdapter = new CustomAdapter();
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
+
+        Previous.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                sendBroadcast(new Intent("previous"));
+            }
+        });
+        PlayPause.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                sendBroadcast(new Intent("play/pause"));
+            }
+        });
+        Next.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                sendBroadcast(new Intent("next"));
+            }
+        });
         //_Database
         db = Room.databaseBuilder(getApplicationContext(),
                 SongDatabase.class, "SongDatabase").build();
