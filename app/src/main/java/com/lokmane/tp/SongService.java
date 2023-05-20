@@ -50,6 +50,7 @@ public class SongService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        mediaPlayer = new MediaPlayer();
         Songs = Song.search(getContentResolver());
         getFavoriteSongs();
         registerReceiver(MyReceiver, new IntentFilter("previous"));
@@ -89,12 +90,17 @@ public class SongService extends Service {
         }else if(index<Songs.size())
             s = Songs.get(index).getPath();
         if(index>-1){
-            mediaPlayer = MediaPlayer.create(SongService.this,
-                    Uri.parse(s));
-            mediaPlayer.start();
+            start();
             startForeground(11, createNotification());
         }
         return super.onStartCommand(intent, flags, startId);
+    }
+    public void start(){
+        try {
+            mediaPlayer.setDataSource(SongService.this,
+                    Uri.parse(s));
+            mediaPlayer.start();
+        }catch (Exception e){}
     }
     public Notification createNotification(){
         if(playFavorite && index<=FavoriteSongs.size()-1){
@@ -159,9 +165,7 @@ public class SongService extends Service {
                     else
                         index = maxIndex;
                     mediaPlayer.stop();
-                    mediaPlayer = MediaPlayer.create(SongService.this,
-                            Uri.parse(s));
-                    mediaPlayer.start();
+                    start();
                     updateNotification();
                     break;
                 case "play/pause":
@@ -178,17 +182,13 @@ public class SongService extends Service {
                     else
                         index = 0;
                     mediaPlayer.stop();
-                    mediaPlayer = MediaPlayer.create(SongService.this,
-                            Uri.parse(s));
-                    mediaPlayer.start();
+                    start();
                     updateNotification();
                     break;
                 case "play":
                     mediaPlayer.stop();
                     if(index<=maxIndex && index!=-1){
-                        mediaPlayer = MediaPlayer.create(SongService.this,
-                                Uri.parse(s));
-                        mediaPlayer.start();
+                        start();
                         updateNotification();
                     }
                     break;
