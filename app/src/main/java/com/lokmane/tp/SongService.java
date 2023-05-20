@@ -13,6 +13,7 @@ import android.media.MediaPlayer;
 import android.media.session.MediaSession;
 import android.net.Uri;
 import android.os.IBinder;
+import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.room.Room;
@@ -90,17 +91,21 @@ public class SongService extends Service {
         }else if(index<Songs.size())
             s = Songs.get(index).getPath();
         if(index>-1){
-            start();
+            start(s);
             startForeground(11, createNotification());
         }
         return super.onStartCommand(intent, flags, startId);
     }
-    public void start(){
+    public void start(String path){
         try {
+            mediaPlayer.stop();
+            mediaPlayer.reset();
             mediaPlayer.setDataSource(SongService.this,
-                    Uri.parse(s));
+                    Uri.parse(path));
+            mediaPlayer.prepare();
             mediaPlayer.start();
-        }catch (Exception e){}
+        }catch (Exception e){
+        }
     }
     public Notification createNotification(){
         if(playFavorite && index<=FavoriteSongs.size()-1){
@@ -147,31 +152,29 @@ public class SongService extends Service {
             index = intent.getIntExtra("index",index);
             if(intent.hasExtra("favorite"))
                 playFavorite = intent.getBooleanExtra("favorite",false);
-            if(playFavorite){
+            if(playFavorite)
                 maxIndex = FavoriteSongs.size()-1;
-                if(index<=maxIndex){
-                    s = FavoriteSongs.get(index).getPath();
-                }
-            }else{
+            else
                 maxIndex = Songs.size()-1;
-                if(index<=maxIndex){
-                    s = Songs.get(index).getPath();
-                }
-            }
             switch (action){
                 case "previous":
                     if(index>0)
                         index--;
                     else
                         index = maxIndex;
+                    if(playFavorite)
+                        s = FavoriteSongs.get(index).getPath();
+                    else
+                            s = Songs.get(index).getPath();
                     mediaPlayer.stop();
-                    start();
+                    start(s);
                     updateNotification();
                     break;
                 case "play/pause":
                     if(mediaPlayer.isPlaying())
                         mediaPlayer.pause();
                     else {
+                        Log.d("tp8", "onReceive: "+s);
                         mediaPlayer.start();
                     }
                     updateNotification();
@@ -181,14 +184,18 @@ public class SongService extends Service {
                         index++;
                     else
                         index = 0;
+                    if(playFavorite)
+                        s = FavoriteSongs.get(index).getPath();
+                    else
+                        s = Songs.get(index).getPath();
                     mediaPlayer.stop();
-                    start();
+                    start(s);
                     updateNotification();
                     break;
                 case "play":
                     mediaPlayer.stop();
                     if(index<=maxIndex && index!=-1){
-                        start();
+                        start(s);
                         updateNotification();
                     }
                     break;
