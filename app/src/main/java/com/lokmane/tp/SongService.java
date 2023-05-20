@@ -13,7 +13,6 @@ import android.media.MediaPlayer;
 import android.media.session.MediaSession;
 import android.net.Uri;
 import android.os.IBinder;
-import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.room.Room;
@@ -57,6 +56,7 @@ public class SongService extends Service {
         registerReceiver(MyReceiver, new IntentFilter("play/pause"));
         registerReceiver(MyReceiver, new IntentFilter("next"));
         registerReceiver(MyReceiver, new IntentFilter("play"));
+        registerReceiver(MyReceiver, new IntentFilter("updateFavoriteSongs"));
     }
     @Override
     public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
@@ -145,15 +145,11 @@ public class SongService extends Service {
                 maxIndex = FavoriteSongs.size()-1;
                 if(index<=maxIndex){
                     s = FavoriteSongs.get(index).getPath();
-                    Name = FavoriteSongs.get(index).getName();
-                    Artist = FavoriteSongs.get(index).getArtist();
                 }
             }else{
                 maxIndex = Songs.size()-1;
                 if(index<=maxIndex){
                     s = Songs.get(index).getPath();
-                    Name = Songs.get(index).getName();
-                    Artist = Songs.get(index).getArtist();
                 }
             }
             switch (action){
@@ -177,7 +173,7 @@ public class SongService extends Service {
                     updateNotification();
                     break;
                 case "next":
-                    if(index<=maxIndex)
+                    if(index<maxIndex)
                         index++;
                     else
                         index = 0;
@@ -195,6 +191,9 @@ public class SongService extends Service {
                         mediaPlayer.start();
                         updateNotification();
                     }
+                    break;
+                case "updateFavoriteSongs":
+                    getFavoriteSongs();
                     break;
             }
         }

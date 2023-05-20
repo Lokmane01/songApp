@@ -213,6 +213,7 @@ public class MainActivity extends AppCompatActivity {
                                 public void run() throws Exception {
                                     FavoriteSongs.add(Songs.get(holder.getAdapterPosition()));
                                     cViewHolder.getFavorite().setImageResource(R.drawable.ic_baseline_favorite);
+                                    sendBroadcast(new Intent("updateFavoriteSongs"));
                                 }
                             });
                     }else{
@@ -224,6 +225,7 @@ public class MainActivity extends AppCompatActivity {
                                 public void run() throws Exception {
                                     FavoriteSongs.remove(Songs.get(holder.getAdapterPosition()));
                                     cViewHolder.getFavorite().setImageResource(R.drawable.ic_baseline_favorite_border);
+                                    sendBroadcast(new Intent("updateFavoriteSongs"));
                                 }
                             });
                     }
