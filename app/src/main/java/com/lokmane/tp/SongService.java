@@ -216,4 +216,11 @@ public class SongService extends Service {
                 });
         //_
     }
+
+    @Override
+    public void onDestroy() {
+        mediaPlayer.stop();
+        unregisterReceiver(MyReceiver);
+        super.onDestroy();
+    }
 }
