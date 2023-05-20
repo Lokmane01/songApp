@@ -1,5 +1,6 @@
 package com.lokmane.tp;
 
+import android.annotation.SuppressLint;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -15,14 +16,27 @@ import android.os.IBinder;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
+import androidx.room.Room;
 
 import java.util.ArrayList;
+import java.util.List;
+
+import io.reactivex.android.schedulers.AndroidSchedulers;
+import io.reactivex.functions.Consumer;
+import io.reactivex.schedulers.Schedulers;
 
 
 public class SongService extends Service {
     private MediaPlayer mediaPlayer;
     public static ArrayList<Song> Songs = new ArrayList<>();
-    private int index = 2;
+    private ArrayList<Song> FavoriteSongs = new ArrayList<>();
+    private SongDatabase db = null;
+    private int index = 0;
+    private int maxIndex;
+    private boolean playFavorite = false;
+    private String s;
+    private String Name;
+    private String Artist;
     private Notification.Builder notificationB;
     private PendingIntent pendingIntent;
     private MediaSession mySession;
@@ -38,7 +52,7 @@ public class SongService extends Service {
     public void onCreate() {
         super.onCreate();
         Songs = Song.search(getContentResolver());
-        mediaPlayer = MediaPlayer.create(this,Uri.parse(Songs.get(index).getPath()));
+        getFavoriteSongs();
         registerReceiver(MyReceiver, new IntentFilter("previous"));
         registerReceiver(MyReceiver, new IntentFilter("play/pause"));
         registerReceiver(MyReceiver, new IntentFilter("next"));
@@ -69,56 +83,50 @@ public class SongService extends Service {
 
         mySession = new MediaSession(this,"id11");
         index = intent.getIntExtra("index",-1);
+        playFavorite = intent.getBooleanExtra("favorite",false);
+        if(playFavorite && index<FavoriteSongs.size()){
+            s = FavoriteSongs.get(index).getPath();
+        }else if(index<Songs.size())
+            s = Songs.get(index).getPath();
         if(index>-1){
             mediaPlayer = MediaPlayer.create(SongService.this,
-                    Uri.parse(Songs.get(index).getPath()));
+                    Uri.parse(s));
             mediaPlayer.start();
-            createNotification();
+            startForeground(11, createNotification());
         }
         return super.onStartCommand(intent, flags, startId);
     }
-    public void createNotification(){
+    public Notification createNotification(){
+        if(playFavorite && index<=FavoriteSongs.size()-1){
+            Name = FavoriteSongs.get(index).getName();
+            Artist = FavoriteSongs.get(index).getArtist();
+        }else if(!playFavorite && index<=Songs.size()-1){
+            Name = Songs.get(index).getName();
+            Artist = Songs.get(index).getArtist();
+        }
         notificationB =
             new Notification.Builder(this, "id11")
-                .setContentTitle(Songs.get(index).getName())
-                .setContentText(Songs.get(index).getArtist())
+                .setContentTitle(Name)
+                .setContentText(Artist)
                 .setSmallIcon(R.drawable.ic_baseline_play)
                 .setContentIntent(pendingIntent)
                 .setTicker("ticker")
                 .setStyle(new Notification.MediaStyle()
                         .setMediaSession(mySession.getSessionToken()))
                 .addAction(previous)
-                .setAutoCancel(true);
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true);
         if(mediaPlayer.isPlaying())
             notificationB.addAction(pause);
         else{
             notificationB.addAction(play);
         }
         notificationB.addAction(next);
-        Notification notification = notificationB.build();
-        startForeground(11, notification);
+        return notificationB.build();
     }
     private void updateNotification() {
         NotificationManager mNotificationManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        notificationB =
-                new Notification.Builder(this, "id11")
-                        .setContentTitle(Songs.get(index).getName())
-                        .setContentText(Songs.get(index).getArtist())
-                        .setOnlyAlertOnce(true)
-                        .setSmallIcon(R.drawable.ic_baseline_play)
-                        .setContentIntent(pendingIntent)
-                        .setTicker("ticker")
-                        .setStyle(new Notification.MediaStyle()
-                                .setMediaSession(mySession.getSessionToken()))
-                        .addAction(previous)
-                        .setAutoCancel(true);
-        if(mediaPlayer.isPlaying())
-            notificationB.addAction(pause);
-        else{
-            notificationB.addAction(play);
-        }
-        notificationB.addAction(next);
-        mNotificationManager.notify(11, notificationB.build());
+        mNotificationManager.notify(11, createNotification());
     }
     @Nullable
     @Override
@@ -130,16 +138,33 @@ public class SongService extends Service {
         @Override
         public void onReceive(Context context, Intent intent) {
             String action = intent.getAction();
-            Log.d("loklk", "onReceive: "+action);
+            index = intent.getIntExtra("index",index);
+            if(intent.hasExtra("favorite"))
+                playFavorite = intent.getBooleanExtra("favorite",false);
+            if(playFavorite){
+                maxIndex = FavoriteSongs.size()-1;
+                if(index<=maxIndex){
+                    s = FavoriteSongs.get(index).getPath();
+                    Name = FavoriteSongs.get(index).getName();
+                    Artist = FavoriteSongs.get(index).getArtist();
+                }
+            }else{
+                maxIndex = Songs.size()-1;
+                if(index<=maxIndex){
+                    s = Songs.get(index).getPath();
+                    Name = Songs.get(index).getName();
+                    Artist = Songs.get(index).getArtist();
+                }
+            }
             switch (action){
                 case "previous":
                     if(index>0)
                         index--;
                     else
-                        index = Songs.size()-1;
+                        index = maxIndex;
                     mediaPlayer.stop();
                     mediaPlayer = MediaPlayer.create(SongService.this,
-                            Uri.parse(Songs.get(index).getPath()));
+                            Uri.parse(s));
                     mediaPlayer.start();
                     updateNotification();
                     break;
@@ -152,22 +177,21 @@ public class SongService extends Service {
                     updateNotification();
                     break;
                 case "next":
-                    if(index<Songs.size()-1)
+                    if(index<=maxIndex)
                         index++;
                     else
                         index = 0;
                     mediaPlayer.stop();
                     mediaPlayer = MediaPlayer.create(SongService.this,
-                            Uri.parse(Songs.get(index).getPath()));
+                            Uri.parse(s));
                     mediaPlayer.start();
                     updateNotification();
                     break;
                 case "play":
                     mediaPlayer.stop();
-                    index = intent.getIntExtra("index",-1);
-                    if(index<Songs.size() && index!=-1){
+                    if(index<=maxIndex && index!=-1){
                         mediaPlayer = MediaPlayer.create(SongService.this,
-                                Uri.parse(Songs.get(index).getPath()));
+                                Uri.parse(s));
                         mediaPlayer.start();
                         updateNotification();
                     }
@@ -175,5 +199,22 @@ public class SongService extends Service {
             }
         }
     };
+    @SuppressLint("CheckResult")
+    public void getFavoriteSongs(){
+        //_Database
+        if(db == null)
+            db = Room.databaseBuilder(getApplicationContext(),
+                SongDatabase.class, "SongDatabase").build();
 
+        db.Interface().getAll().subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(new Consumer<List<Song>>() {
+                    @Override
+                    public void accept(List<Song> songs) throws Exception {
+                        FavoriteSongs = new ArrayList<>(songs);
+                        updateNotification();
+                    }
+                });
+        //_
+    }
 }

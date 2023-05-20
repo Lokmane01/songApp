@@ -186,10 +186,13 @@ public class MainActivity extends AppCompatActivity {
                     if(!isServiceRunningInForeground(MainActivity.this))
                     startForegroundService(
                             new Intent(MainActivity.this,
-                                    SongService.class).putExtra("index",holder.getAdapterPosition()));
+                                SongService.class).putExtra("index",holder.getAdapterPosition())
+                                .putExtra("favorite", false)
+                    );
                     else {
                         Intent intent = new Intent("play");
                         intent.putExtra("index",holder.getAdapterPosition());
+                        intent.putExtra("favorite", false);
                         sendBroadcast(intent);
                     }
                 }

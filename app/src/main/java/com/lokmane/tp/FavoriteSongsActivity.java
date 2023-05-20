@@ -122,13 +122,18 @@ public class FavoriteSongsActivity extends AppCompatActivity {
             cViewHolder.getLayout().setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View view) {
-                    if (!isServiceRunningInForeground(FavoriteSongsActivity.this))
-                        startForegroundService(
-                                new Intent(FavoriteSongsActivity.this,
-                                        SongService.class).putExtra("index", holder.getAdapterPosition()));
-                    else {
-                        Intent intent = new Intent("play");
+                    Intent intent;
+                    if (!isServiceRunningInForeground(FavoriteSongsActivity.this)){
+                        intent = new Intent(FavoriteSongsActivity.this,
+                                SongService.class);
                         intent.putExtra("index", holder.getAdapterPosition());
+                        intent.putExtra("favorite", true);
+                        startForegroundService(intent);
+                    }
+                    else {
+                        intent = new Intent("play");
+                        intent.putExtra("index", holder.getAdapterPosition());
+                        intent.putExtra("favorite",true);
                         sendBroadcast(intent);
                     }
                 }
