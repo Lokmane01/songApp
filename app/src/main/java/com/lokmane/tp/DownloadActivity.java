@@ -34,6 +34,7 @@ import java.util.Date;
 
 import io.reactivex.android.schedulers.AndroidSchedulers;
 import io.reactivex.functions.Action;
+import io.reactivex.functions.Consumer;
 import io.reactivex.schedulers.Schedulers;
 
 public class DownloadActivity extends AppCompatActivity {
@@ -87,37 +88,42 @@ public class DownloadActivity extends AppCompatActivity {
         private Song song = new Song();
         @Override
         protected void onPreExecute() {
-            super.onPreExecute();
             Download.setEnabled(false);
             Progress.setVisibility(View.VISIBLE);
+            super.onPreExecute();
         }
 
         @Override
         protected void onProgressUpdate(Integer... values) {
-            super.onProgressUpdate(values);
             Progress.setProgress(values[0]);
+            super.onProgressUpdate(values);
         }
 
         @SuppressLint("CheckResult")
         @Override
         protected void onPostExecute(String s) {
-            super.onPostExecute(s);
             FileLink.setText("");
             Download.setEnabled(true);
             Progress.setVisibility(View.INVISIBLE);
             SongDatabase db = Room.databaseBuilder(getApplicationContext(),
                     SongDatabase.class, "SongDatabase").build();
             db.Interface().insert(song)
-                    .subscribeOn(Schedulers.io())
-                    .observeOn(AndroidSchedulers.mainThread())
-                    .subscribe(new Action() {
-                        @SuppressLint("CheckResult")
-                        @Override
-                        public void run() throws Exception {
-                            if(isServiceRunningInForeground(DownloadActivity.this))
-                                sendBroadcast(new Intent("updateFavoriteSongs"));
-                        }
-                    });
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(new Action() {
+                    @SuppressLint("CheckResult")
+                    @Override
+                    public void run() throws Exception {
+                        if (isServiceRunningInForeground(DownloadActivity.this))
+                            sendBroadcast(new Intent("updateFavoriteSongs"));
+                    }
+                }, new Consumer<Throwable>() {
+                    @Override
+                    public void accept(Throwable throwable) throws Exception {
+
+                    }
+                });
+            super.onPostExecute(s);
         }
 
         @Override

@@ -98,6 +98,11 @@ public class MainActivity extends AppCompatActivity {
                     FavoriteSongs = new ArrayList<>(songs);
                     CheckPermission();
                 }
+            }, new Consumer<Throwable>() {
+                @Override
+                public void accept(Throwable throwable) throws Exception {
+
+                }
             });
         //_
     }
@@ -118,11 +123,10 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         db.Interface().getAll().subscribeOn(Schedulers.io())
-                .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(songs -> {
-                    FavoriteSongs = new ArrayList<>(songs);
-                    CheckPermission();
-                });
+            .observeOn(AndroidSchedulers.mainThread())
+            .subscribe(songs -> {
+                FavoriteSongs = new ArrayList<>(songs);
+            });
     }
 
     @Override
@@ -254,6 +258,11 @@ public class MainActivity extends AppCompatActivity {
                                     cViewHolder.getFavorite().setImageResource(R.drawable.ic_baseline_favorite);
                                     sendBroadcast(new Intent("updateFavoriteSongs"));
                                 }
+                            }, new Consumer<Throwable>() {
+                                @Override
+                                public void accept(Throwable throwable) throws Exception {
+
+                                }
                             });
                     }else{
                         db.Interface().deleteByPath(Songs.get(holder.getAdapterPosition()).getPath())
@@ -265,6 +274,11 @@ public class MainActivity extends AppCompatActivity {
                                     FavoriteSongs.remove(Songs.get(holder.getAdapterPosition()));
                                     cViewHolder.getFavorite().setImageResource(R.drawable.ic_baseline_favorite_border);
                                     sendBroadcast(new Intent("updateFavoriteSongs"));
+                                }
+                            }, new Consumer<Throwable>() {
+                                @Override
+                                public void accept(Throwable throwable) throws Exception {
+
                                 }
                             });
                     }
